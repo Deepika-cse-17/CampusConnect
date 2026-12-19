@@ -1,0 +1,2 @@
+ALTER TABLE assessment_answers
+    ADD COLUMN is_graded BOOLEAN NOT NULL DEFAULT TRUE;
