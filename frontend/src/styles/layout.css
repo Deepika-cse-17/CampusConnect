@@ -72,6 +72,36 @@
   overflow-x: clip;
 }
 
+.dashboard-body.assessment-mode {
+  min-height: 100vh;
+}
+
+.dashboard-main.assessment-mode-main {
+  padding: 0;
+}
+
+.assessment-session {
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--color-bg);
+}
+
+.assessment-session:fullscreen {
+  overflow-y: auto;
+}
+
+.assessment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.assessment-session .card-header {
+  flex-wrap: wrap;
+}
+
 .sidebar {
   width: var(--sidebar-width);
   background: var(--color-surface);
@@ -201,6 +231,10 @@
 
   .dashboard-main {
     padding: 20px 16px;
+  }
+
+  .assessment-session {
+    padding: 16px;
   }
 }
 

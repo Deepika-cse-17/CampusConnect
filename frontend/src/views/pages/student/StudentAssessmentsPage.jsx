@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { studentService } from "../../../services/studentService";
 import { StatusBadge } from "../../components/StatusBadge";
 
 export function StudentAssessmentsPage() {
+  const { setAssessmentMode } = useOutletContext();
   const [assessments, setAssessments] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [active, setActive] = useState(null);
@@ -11,7 +14,11 @@ export function StudentAssessmentsPage() {
   const [remaining, setRemaining] = useState(0);
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showFullscreenWarning, setShowFullscreenWarning] = useState(false);
   const submitting = useRef(false);
+  const suppressFullscreenWarning = useRef(false);
+  const assessmentRef = useRef(null);
 
   async function load() {
     try {
@@ -28,6 +35,47 @@ export function StudentAssessmentsPage() {
 
   useEffect(() => { load(); }, []);
 
+  useEffect(() => {
+    setAssessmentMode(Boolean(active));
+    return () => setAssessmentMode(false);
+  }, [active, setAssessmentMode]);
+
+  useEffect(() => {
+    function updateFullscreenState() {
+      const fullscreen = document.fullscreenElement === assessmentRef.current;
+      setIsFullscreen(fullscreen);
+      if (fullscreen) {
+        setShowFullscreenWarning(false);
+      } else if (active && !suppressFullscreenWarning.current) {
+        setShowFullscreenWarning(true);
+      }
+    }
+
+    document.addEventListener("fullscreenchange", updateFullscreenState);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreenState);
+  }, [active]);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === assessmentRef.current) {
+        await document.exitFullscreen();
+      } else if (!document.fullscreenElement) {
+        await assessmentRef.current?.requestFullscreen();
+      }
+    } catch {
+      setMessage("Could not change fullscreen mode. Check your browser permissions and try again.");
+    }
+  }
+
+  async function returnToFullscreen() {
+    try {
+      await assessmentRef.current?.requestFullscreen();
+      setShowFullscreenWarning(false);
+    } catch {
+      setMessage("Could not return to fullscreen. Check your browser permissions and try again.");
+    }
+  }
+
   async function startAssessment(assessmentId) {
     try {
       setMessage("");
@@ -35,6 +83,8 @@ export function StudentAssessmentsPage() {
         studentService.getAssessment(assessmentId),
         studentService.startAssessment(assessmentId),
       ]);
+      suppressFullscreenWarning.current = false;
+      setShowFullscreenWarning(false);
       setDetail(assessmentDetail);
       setActive(attempt);
       setAnswers({});
@@ -62,6 +112,7 @@ export function StudentAssessmentsPage() {
           : "python",
       }));
       const submitted = await studentService.submitAssessment(active.assessment_id, payload);
+      suppressFullscreenWarning.current = true;
       setResult(submitted);
       setActive(null);
       setDetail(null);
@@ -118,10 +169,26 @@ export function StudentAssessmentsPage() {
       {message && <div className="alert alert-info" style={{ marginBottom: "16px" }}>{message}</div>}
 
       {active && detail ? (
-        <div className="card">
+        <div className="assessment-session" ref={assessmentRef}>
+          <div className="card">
           <div className="card-header">
-            <div><h2 className="card-title">{detail.title}</h2><p className="text-subtle">{detail.category} · {detail.total_marks} marks</p></div>
-            <StatusBadge label={`${minutes}:${String(seconds).padStart(2, "0")} remaining`} variant={remaining < 60 ? "danger" : "info"} />
+            <div>
+              <h2 className="card-title">{detail.title}</h2>
+              <p className="text-subtle">{detail.category} · {detail.total_marks} marks</p>
+              <p className="text-subtle">Assessment mode hides portal navigation. Exiting full screen before submitting shows a warning.</p>
+            </div>
+            <div className="assessment-controls">
+              <StatusBadge label={`${minutes}:${String(seconds).padStart(2, "0")} remaining`} variant={remaining < 60 ? "danger" : "info"} />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={toggleFullscreen}
+                disabled={!document.fullscreenEnabled}
+              >
+                {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                {isFullscreen ? "Exit full screen" : "Go full screen"}
+              </button>
+            </div>
           </div>
           <div className="form-stack">
             {detail.questions.map((question, index) => (
@@ -193,6 +260,30 @@ export function StudentAssessmentsPage() {
             ))}
           </div>
           <button className="btn btn-primary" style={{ marginTop: "18px" }} onClick={() => submitAssessment(false)}>Submit Assessment</button>
+          </div>
+          {showFullscreenWarning && (
+            <div className="modal-backdrop" role="presentation">
+              <div
+                className="modal-card"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="fullscreen-warning-title"
+              >
+                <h2 id="fullscreen-warning-title" className="card-title">Leaving full screen?</h2>
+                <p style={{ marginTop: "12px" }}>
+                  You have not submitted this assessment. Your timer will continue and the attempt will remain active.
+                </p>
+                <div className="action-row" style={{ marginTop: "20px", justifyContent: "flex-end" }}>
+                  <button type="button" className="btn btn-outline" onClick={() => setShowFullscreenWarning(false)}>
+                    Continue outside full screen
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={returnToFullscreen}>
+                    Return to full screen
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : result ? (
         <div className="card">
