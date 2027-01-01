@@ -90,6 +90,13 @@
   overflow-y: auto;
 }
 
+.assessment-launcher:fullscreen {
+  min-height: 100vh;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--color-bg);
+}
+
 .assessment-controls {
   display: flex;
   flex-wrap: wrap;
@@ -234,6 +241,10 @@
   }
 
   .assessment-session {
+    padding: 16px;
+  }
+
+  .assessment-launcher:fullscreen {
     padding: 16px;
   }
 }
